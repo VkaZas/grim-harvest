@@ -18,11 +18,11 @@ export const SPAWN_PHASES: SpawnPhase[] = [
   { t: 0, rate: 1.2, weights: { zombie: 1 } },
   { t: 90, rate: 1.8, weights: { zombie: 3, bat: 2 } },
   { t: 180, rate: 2.4, weights: { zombie: 3, bat: 2, skeleton: 2 } },
-  { t: 270, rate: 2.6, weights: { zombie: 2, bat: 2, skeleton: 3, mage: 1 } },
-  { t: 360, rate: 3.0, weights: { zombie: 2, bat: 3, skeleton: 3, mage: 1.5 } },
-  { t: 450, rate: 3.6, weights: { zombie: 2, bat: 3, skeleton: 4, mage: 2 } },
-  { t: 540, rate: 4.4, weights: { zombie: 3, bat: 4, skeleton: 4, mage: 2.5 } },
-  { t: 630, rate: 5.0, weights: { zombie: 2, bat: 5, skeleton: 5, mage: 3 } },
+  { t: 270, rate: 2.3, weights: { zombie: 2, bat: 2, skeleton: 3, mage: 1 } },
+  { t: 360, rate: 2.7, weights: { zombie: 2, bat: 3, skeleton: 3, mage: 1.5 } },
+  { t: 450, rate: 3.2, weights: { zombie: 2, bat: 3, skeleton: 4, mage: 2 } },
+  { t: 540, rate: 3.9, weights: { zombie: 3, bat: 4, skeleton: 4, mage: 2.5 } },
+  { t: 630, rate: 4.4, weights: { zombie: 2, bat: 5, skeleton: 5, mage: 3 } },
   { t: 690, rate: 0, weights: {} }, // 喘息：停止刷怪
 ];
 

@@ -34,7 +34,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   mage: {
     id: 'mage', nameZh: '亡灵法师', hp: 34, atk: 18, speed: 46, xp: 3, radius: 13,
     flags: {}, sprite: 'mage', goldChance: 0.12,
-    ranged: { interval: 2.6, projectileSpeed: 170, range: 320 },
+    ranged: { interval: 3.0, projectileSpeed: 150, range: 320 },
   },
   wraith: {
     // 腐熟灵魂所化：快速扑向玩家、无经验（spec §2 灵魂过熟）
@@ -56,11 +56,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
 export function hpScale(tSec: number): number {
   const early = Math.min(tSec, 270) / 90;
   let s = Math.pow(1.15, early);
-  if (tSec > 270) s *= Math.pow(1.4, (tSec - 270) / 90);
+  if (tSec > 270) s *= Math.pow(1.34, (tSec - 270) / 90);
   return s;
 }
 
-/** 敌人攻击成长：+10%/90s */
+/** 敌人攻击成长：+8%/90s */
 export function atkScale(tSec: number): number {
-  return Math.pow(1.1, tSec / 90);
+  return Math.pow(1.08, tSec / 90);
 }
