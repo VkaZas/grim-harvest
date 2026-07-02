@@ -5,3 +5,4 @@ tools/raw/
 *.local
 .env
 .env.*
+.github/
