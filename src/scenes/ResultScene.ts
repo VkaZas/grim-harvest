@@ -7,6 +7,7 @@ interface ResultData {
   kills: number;
   gold: number;
   level: number;
+  cause?: string;
 }
 
 export class ResultScene extends Phaser.Scene {
@@ -19,6 +20,11 @@ export class ResultScene extends Phaser.Scene {
     const title = data.won ? '午夜已过，收割完成' : '收割者亦被收割';
     const color = data.won ? '#c9a227' : '#a04858';
     this.add.text(640, 160, title, { fontFamily: 'serif', fontSize: '46px', color }).setOrigin(0.5);
+    if (!data.won && data.cause) {
+      this.add
+        .text(640, 208, `终结于 —— ${data.cause}`, { fontFamily: 'serif', fontSize: '18px', color: '#8878a0' })
+        .setOrigin(0.5);
+    }
 
     const mm = Math.floor(data.time / 60);
     const ss = (data.time % 60).toString().padStart(2, '0');

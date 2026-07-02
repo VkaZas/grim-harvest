@@ -162,7 +162,7 @@ export class BlessingPool {
       if (b.god === 'generic') inScope = true;
       if (!inScope) continue;
       let w = 1;
-      if (b.god === 'generic') w *= ATTR_WEIGHT;
+      if (b.god === 'generic' && b.id.startsWith('attr')) w *= ATTR_WEIGHT; // 只降权属性卡，众神之眷不稀释
       if (this.owned.has(b.id)) w *= OWNED_WEIGHT;
       candidates.push({ def: b, weight: w });
     }

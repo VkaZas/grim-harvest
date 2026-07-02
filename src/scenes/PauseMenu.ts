@@ -18,8 +18,9 @@ export class PauseMenu extends Phaser.Scene {
     const save = saveStore.load();
     this.makeButton(640, 280, '继续收割', () => this.resume());
     this.makeToggle(640, 350, () => `音量 ${(save.settings.volume * 100) | 0}%`, () => {
-      save.settings.volume = Math.round(((save.settings.volume + 0.2) % 1.2) * 10) / 10;
-      this.sound.volume = save.settings.volume;
+      const steps = [0, 0.25, 0.5, 0.75, 1];
+      const idx = steps.findIndex((s) => Math.abs(s - save.settings.volume) < 0.01);
+      save.settings.volume = steps[(idx + 1) % steps.length];
       saveStore.persist(save);
     });
     this.makeToggle(640, 420, () => `屏幕震动 ${save.settings.shake ? '开' : '关'}`, () => {

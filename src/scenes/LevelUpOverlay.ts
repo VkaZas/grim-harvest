@@ -19,6 +19,7 @@ const RARITY_COLORS = [0x8a8a8a, 0x4a90d0, 0xb050d8];
 export class LevelUpOverlay extends Phaser.Scene {
   private data_!: LevelUpData;
   private nodes: Phaser.GameObjects.GameObject[] = [];
+  private hotkeyOffers: (Offer | null)[] = [];
 
   constructor() {
     super('LevelUp');
@@ -27,12 +28,20 @@ export class LevelUpOverlay extends Phaser.Scene {
   create(data: LevelUpData) {
     this.data_ = data;
     this.add.rectangle(640, 360, 1280, 720, 0x05030a, 0.82);
+    // 热键统一注册一次，查当前渲染的卡（修复：重掷后旧 once 监听选中旧卡）
+    ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((key, i) => {
+      this.input.keyboard!.on(`keydown-${key}`, () => {
+        const offer = this.hotkeyOffers[i];
+        if (offer && this.scene.isActive('LevelUp')) this.choose(offer);
+      });
+    });
     this.render();
   }
 
   private render() {
     for (const n of this.nodes) n.destroy();
     this.nodes = [];
+    this.hotkeyOffers = [];
     const { roll } = this.data_;
 
     // 降临神明
@@ -89,6 +98,7 @@ export class LevelUpOverlay extends Phaser.Scene {
 
   private makeCard(x: number, y: number, offer: Offer, hotkey: number): Phaser.GameObjects.GameObject[] {
     const def = offer.blessing;
+    this.hotkeyOffers[hotkey - 1] = offer;
     const isDuo = def.god === 'duo';
     const color = isDuo ? 0xc9a227 : RARITY_COLORS[offer.rarity];
     const level = (this.data_.pool.owned.get(def.id) ?? 0) + 1;
@@ -118,16 +128,23 @@ export class LevelUpOverlay extends Phaser.Scene {
         align: 'center',
       })
       .setOrigin(0.5);
+    // 强度数值（B1：让玩家做知情选择）
+    const cur = def.levelValues[Math.min(level, def.maxLevel) - 1] * def.rarityScale[offer.rarity];
+    const powerLabel = def.id.startsWith('consolation')
+      ? ''
+      : cur <= 2
+        ? `强度 ${Math.round(cur * 100)}%`
+        : `强度 ${Math.round(cur)}`;
+    const power = this.add
+      .text(x, y + 88, powerLabel, { fontFamily: 'monospace', fontSize: '14px', color: '#c9a227' })
+      .setOrigin(0.5);
     const key = this.add
       .text(x, y + 116, `[${hotkey}]`, { fontFamily: 'monospace', fontSize: '14px', color: '#6a5a88' })
       .setOrigin(0.5);
     card.on('pointerover', () => card.setFillStyle(0x1e1830));
     card.on('pointerout', () => card.setFillStyle(0x120e1c));
     card.on('pointerup', () => this.choose(offer));
-    this.input.keyboard!.once(`keydown-${['ONE', 'TWO', 'THREE', 'FOUR'][hotkey - 1]}`, () => {
-      if (this.scene.isActive('LevelUp')) this.choose(offer);
-    });
-    return [card, header, name, desc, key];
+    return [card, header, name, desc, power, key];
   }
 
   private choose(offer: Offer) {
@@ -151,6 +168,7 @@ export class LevelUpOverlay extends Phaser.Scene {
 
   private close() {
     this.scene.stop();
+    this.data_.game.overlayClosed();
     this.data_.game.resumeGame('levelup');
   }
 }

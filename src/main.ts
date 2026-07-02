@@ -5,6 +5,7 @@ import { GameScene } from './scenes/GameScene';
 import { LevelUpOverlay } from './scenes/LevelUpOverlay';
 import { PauseMenu } from './scenes/PauseMenu';
 import { ResultScene } from './scenes/ResultScene';
+import { BLESSING_BY_ID } from './data/blessings';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -22,6 +23,4 @@ const game = new Phaser.Game({
 
 // 调试/自动化测试句柄
 (window as unknown as { __game: Phaser.Game }).__game = game;
-import('./data/blessings').then((m) => {
-  (window as unknown as { __blessings: unknown }).__blessings = m.BLESSING_BY_ID;
-});
+(window as unknown as { __blessings: unknown }).__blessings = BLESSING_BY_ID;

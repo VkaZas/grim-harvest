@@ -14,6 +14,7 @@ export class SpawnDirector {
   private fired = new Set<TimelineEvent>();
   private spawnDebt = 0;
   private frenzy = false;
+  private suppressedUntil = 0;
 
   /** 事件出口：bell/frenzy/elite/breather/boss，由 GameScene 订阅 */
   onEvent: ((e: TimelineEvent) => void) | null = null;
@@ -22,6 +23,11 @@ export class SpawnDirector {
 
   get inFrenzy(): boolean {
     return this.frenzy;
+  }
+
+  /** 临时停止刷怪到指定时刻（精英击杀后 10 秒减压，spec §6） */
+  suppress(untilSec: number): void {
+    this.suppressedUntil = Math.max(this.suppressedUntil, untilSec);
   }
 
   /** 每帧调用；返回本帧要生成的敌人 */
@@ -36,7 +42,7 @@ export class SpawnDirector {
     }
 
     const phase = this.currentPhase(tSec);
-    if (phase.rate <= 0 || aliveCount >= maxEnemies) return [];
+    if (phase.rate <= 0 || aliveCount >= maxEnemies || tSec < this.suppressedUntil) return [];
 
     let rate = phase.rate;
     if (this.frenzy) rate *= FRENZY_RATE_MULT;

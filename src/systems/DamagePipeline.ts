@@ -56,8 +56,9 @@ export class DamagePipeline {
       if (m.when(target, ctx, sm)) amount *= m.dynMult ? m.dynMult(target, ctx, sm) : m.mult;
     }
 
-    // 暴击判定：感电必暴 > 溢出转化 > 常规判定
+    // 暴击判定：感电必暴 > 常规判定；超暴击溢出统一转化（含感电分支）
     let critMult = ctx.critMult;
+    if (ctx.critChance > 1) critMult += (ctx.critChance - 1) / 2; // 超暴击 2:1 转暴伤
     let isCrit = false;
     const jolted = sm.has(target, 'jolt');
     if (jolted) {
@@ -65,7 +66,6 @@ export class DamagePipeline {
       if (!this.joltPreserve) sm.consumeStack(target, 'jolt');
     } else if (ctx.critChance >= 1) {
       isCrit = true;
-      critMult += (ctx.critChance - 1) / 2; // 超暴击 2:1 转暴伤
     } else {
       isCrit = rng.chance(ctx.critChance);
     }

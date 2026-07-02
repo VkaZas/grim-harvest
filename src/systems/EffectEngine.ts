@@ -50,12 +50,13 @@ export class EffectEngine {
     return this.queue.length;
   }
 
-  /** 只接收 triggered 类；weapon/modifier 由 WeaponSystem/StatsSystem 处理 */
-  addBlessing(b: BlessingInstance): boolean {
+  /** 只接收 triggered 类；weapon/modifier 由 WeaponSystem/StatsSystem 处理。
+   *  now：注册时刻，传入后计时器从此刻起算（否则传奇拾取瞬间立刻触发一轮）。 */
+  addBlessing(b: BlessingInstance, now?: number): boolean {
     if (b.def.kind !== 'triggered' || !b.def.trigger) return false;
-    const reg: Registered = { instance: b, lastFired: -Infinity };
+    const reg: Registered = { instance: b, lastFired: now ?? -Infinity };
     if (b.def.trigger === 'ON_TIMER') {
-      reg.lastFired = 0; // 从注册后第一个 interval 开始
+      reg.lastFired = now ?? 0; // 从注册后第一个 interval 开始
       this.timers.push(reg);
     } else {
       const list = this.byTrigger.get(b.def.trigger) ?? [];

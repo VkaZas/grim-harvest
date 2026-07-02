@@ -48,7 +48,7 @@ interface EmberPatch {
   nextTick: number;
 }
 
-type BossState = 'chase' | 'telegraph' | 'charge' | 'slash' | 'summon';
+type BossState = 'entrance' | 'chase' | 'telegraph' | 'charge' | 'slash' | 'summon';
 
 export class GameScene extends Phaser.Scene {
   // 时间（全局约束：只用累计时间）
@@ -99,6 +99,12 @@ export class GameScene extends Phaser.Scene {
   // Boss
   private boss: Enemy | null = null;
   private bossState: BossState = 'chase';
+  private hitstopFrames = 0;
+  private lastHitBy = '';
+  private shownHints = new Set<string>();
+  /** 死亡敌人的状态黑板延迟到帧末 flush 后回收（否则击杀触发器读不到状态） */
+  private pendingRelease: number[] = [];
+  private overlayPending = false;
   private bossStateUntil = 0;
   private bossChargeDir = { x: 0, y: 0 };
   private telegraph: Phaser.GameObjects.Rectangle | null = null;
@@ -195,6 +201,14 @@ export class GameScene extends Phaser.Scene {
     this.frenzySoulMult = 1;
     this.bossBarVisible = false;
     this.pauseReasons.clear();
+    this.iframeUntil = 0; // 关键：不重置会把上一局的死亡时刻带进来，导致跨局无敌
+    this.hitstopFrames = 0;
+    this.orbitAngle = 0;
+    this.telegraph = null;
+    this.lastHitBy = '';
+    this.shownHints.clear();
+    this.pendingRelease = [];
+    this.overlayPending = false;
   }
 
   // ─────────────────────────── 输入与暂停 ───────────────────────────
@@ -211,10 +225,16 @@ export class GameScene extends Phaser.Scene {
     const onHide = () => {
       if (document.hidden) this.pauseGame('focus');
     };
+    const onBlur = () => this.pauseGame('focus');
+    const onFocus = () => this.resumeGame('focus');
     document.addEventListener('visibilitychange', onHide);
-    this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onHide));
-    this.game.events.on(Phaser.Core.Events.BLUR, () => this.pauseGame('focus'));
-    this.game.events.on(Phaser.Core.Events.FOCUS, () => this.resumeGame('focus'));
+    this.game.events.on(Phaser.Core.Events.BLUR, onBlur);
+    this.game.events.on(Phaser.Core.Events.FOCUS, onFocus);
+    this.events.once('shutdown', () => {
+      document.removeEventListener('visibilitychange', onHide);
+      this.game.events.off(Phaser.Core.Events.BLUR, onBlur);
+      this.game.events.off(Phaser.Core.Events.FOCUS, onFocus);
+    });
   }
 
   pauseGame(reason: string) {
@@ -231,6 +251,8 @@ export class GameScene extends Phaser.Scene {
     if (this.pauseReasons.size === 0 && this.scene.isPaused('Game')) {
       this.scene.resume('Game');
       audio.setPaused(false);
+      // 暂停菜单里可能改了低特效开关，中局立即生效
+      this.dmgNums.enabled = !saveStore.load().settings.lowFx;
     }
   }
 
@@ -244,6 +266,10 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, deltaMs: number) {
     if (this.ended) return;
+    if (this.hitstopFrames > 0) {
+      this.hitstopFrames--; // 真·hitstop：整个世界冻结几帧（spec §4.2）
+      return;
+    }
     const dt = Math.min(deltaMs, 50) / 1000; // delta 钳制（全局约束）
     this.gameTime += dt;
 
@@ -272,11 +298,14 @@ export class GameScene extends Phaser.Scene {
 
     this.engine.update(this.gameTime);
     this.engine.flush();
+    // flush 完成后再回收死亡敌人的状态黑板
+    for (const id of this.pendingRelease) this.sm.release(id);
+    this.pendingRelease.length = 0;
     this.oracle.update(this.gameTime);
     this.updateHud();
 
-    // 升级排队（一次只弹一个）
-    if (this.levelUpQueued > 0 && !this.scene.isActive('LevelUp')) {
+    // 升级排队（一次只弹一个；ended 后不再弹）
+    if (this.levelUpQueued > 0 && !this.overlayPending && !this.ended) {
       this.levelUpQueued--;
       this.openLevelUp(false);
     }
@@ -320,7 +349,10 @@ export class GameScene extends Phaser.Scene {
       y = this.player.y + Math.sin(angle) * dist;
     }
     enemy.activate(def, x, y, def.isBoss || def.isElite ? 1 : hpScale(this.gameTime), atkScale(this.gameTime));
-    if (type === 'wraith') enemy.setTint(0xb48ce8);
+    if (type === 'wraith') {
+      enemy.baseTint = 0xb48ce8;
+      enemy.setTint(enemy.baseTint);
+    }
     if (!this.enemies.includes(enemy)) this.enemies.push(enemy);
     return enemy;
   }
@@ -618,6 +650,7 @@ export class GameScene extends Phaser.Scene {
       this.soulSprites.delete(soul.id);
       this.spawnEnemy('wraith', soul.x, soul.y);
       this.oracle.trigger('wraith_spawned', this.gameTime);
+      this.hint('wraith', '灵魂腐熟成怨灵了！掉落的灵魂要及时收割');
     };
     this.souls.update(this.gameTime);
 
@@ -642,8 +675,12 @@ export class GameScene extends Phaser.Scene {
         }
       } else {
         // 状态视觉
-        if (soul.state === 'warning') spr.setAlpha(Math.sin(this.gameTime * 12) > 0 ? 1 : 0.35);
-        else if (soul.state === 'ripe') spr.setTint(0xffd54a).setAlpha(1);
+        if (soul.state === 'warning') {
+          spr.setTint(0x9b5bd4).setAlpha(Math.sin(this.gameTime * 12) > 0 ? 1 : 0.35);
+        } else if (soul.state === 'ripe') {
+          spr.setTint(0xffd54a).setAlpha(1);
+          this.hint('ripe', '金色的熟透灵魂 = 1.5 倍经验，抢在腐熟前收割！');
+        }
       }
     }
 
@@ -662,8 +699,8 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // 宝箱
-    if (this.chest && Math.hypot(px - this.chest.x, py - this.chest.y) < 30) {
+    // 宝箱（overlayPending 互斥：防止与同帧升级双开覆盖）
+    if (this.chest && !this.overlayPending && Math.hypot(px - this.chest.x, py - this.chest.y) < 30) {
       this.chest.destroy();
       this.chest = null;
       this.openLevelUp(true);
@@ -689,10 +726,12 @@ export class GameScene extends Phaser.Scene {
     if (!enemy.active) return;
     if (status === 'freeze') {
       if (enemy.flags.freezeImmune) {
-        this.sm.apply(enemy, 'chill', 1, this.gameTime);
+        // 冻结免疫降级为冰缓：走完整路径，ON_STATUS_APPLIED 正常发出
+        this.applyStatusTo(enemy, 'chill', 1, procDepth);
         return;
       }
-      enemy.frozenUntil = this.gameTime + 2;
+      const dur = enemy.flags.ccResist ? 1 : 2;
+      enemy.frozenUntil = this.gameTime + dur;
     }
     this.sm.apply(enemy, status, stacks, this.gameTime);
     this.engine.emit({
@@ -729,7 +768,10 @@ export class GameScene extends Phaser.Scene {
     enemy.hp -= amount;
     this.dmgNums.show(enemy.id, enemy.x, enemy.y, amount, DAMAGE_COLORS[damageType] ?? 0xffffff, isCrit, this.gameTime);
     enemy.setTintFill(0xffffff);
-    this.time.delayedCall(60, () => enemy.active && enemy.clearTint());
+    const flashId = enemy.id; // 防止 60ms 内池复用后洗掉新敌人的 tint
+    this.time.delayedCall(60, () => {
+      if (enemy.active && enemy.id === flashId) enemy.restoreTint();
+    });
     audio.hit();
     const src = { damageType, procDepth };
     this.engine.emit({ type: 'ON_HIT', now: this.gameTime, target: enemy, source: src, x: enemy.x, y: enemy.y });
@@ -765,20 +807,18 @@ export class GameScene extends Phaser.Scene {
       if (enemy.isElite) {
         this.chest = this.add.image(ex, ey, 'chest').setDepth(7);
         this.oracle.trigger('elite_killed', this.gameTime);
+        this.director.suppress(this.gameTime + 10); // 精英击杀后 10 秒减压（spec §6）
+        this.hint('chest', '精英掉落了宝箱 — 拾取获得免费祝福！');
       }
-      // 处决演出（spec §4.2）
-      if (executed) {
-        this.executePresentation(enemy);
-      } else {
-        this.tweens.add({ targets: enemy, alpha: 0, duration: 120 });
-      }
+      // 处决演出（spec §4.2）；普通死亡不给池化对象挂 tween（复用污染）
+      if (executed) this.executePresentation(enemy);
     }
 
     if (executed) this.engine.emit({ type: 'ON_EXECUTE', now: this.gameTime, target: enemy, source: src, x: ex, y: ey });
     this.engine.emit({ type: 'ON_KILL', now: this.gameTime, target: enemy, source: src, x: ex, y: ey });
     if (this.sm.has(enemy, 'burn')) this.oracle.trigger('burn_chain', this.gameTime);
 
-    this.sm.release(enemy.id);
+    this.pendingRelease.push(enemy.id);
     enemy.setActive(false).setVisible(false);
     this.enemyGroup.killAndHide(enemy);
 
@@ -786,9 +826,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private executePresentation(enemy: Enemy) {
-    // hitstop
-    this.time.timeScale = 0.05;
-    this.time.delayedCall(4, () => (this.time.timeScale = 1));
+    this.hitstopFrames = 5; // ~83ms 全局冻结
     const ghost = this.add
       .image(enemy.x, enemy.y, enemy.def.sprite, 0)
       .setDepth(40)
@@ -858,16 +896,35 @@ export class GameScene extends Phaser.Scene {
     this.engine.emit({ type: 'ON_HURT', now: this.gameTime, x: this.player.x, y: this.player.y });
     if (this.hp / this.stats.maxHp < 0.2) this.oracle.trigger('low_hp', this.gameTime);
 
+    if (attacker) this.lastHitBy = attacker.def.nameZh;
     if (this.hp <= 0) {
       if (this.revivesLeft > 0) {
         this.revivesLeft--;
         this.hp = Math.round(this.stats.maxHp * 0.5);
         this.iframeUntil = this.gameTime + 2;
         this.cameras.main.flash(400, 200, 180, 80);
+        this.toast('✦ 不灭祭坛生效 — 死而复生！ ✦');
       } else {
         this.defeat();
       }
     }
+  }
+
+  /** 居中提示条（2.2s 淡出） */
+  private toast(msg: string) {
+    const text = this.add
+      .text(640, 170, msg, { fontFamily: 'serif', fontSize: '24px', color: '#e8d8a0', stroke: '#000000', strokeThickness: 4 })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1300);
+    this.tweens.add({ targets: text, alpha: 0, y: 140, duration: 2200, ease: 'Cubic.easeIn', onComplete: () => text.destroy() });
+  }
+
+  /** 一次性教学提示 */
+  private hint(key: string, msg: string) {
+    if (this.shownHints.has(key)) return;
+    this.shownHints.add(key);
+    this.toast(msg);
   }
 
   // ─────────────────────────── 效果引擎 runtime ───────────────────────────
@@ -1006,6 +1063,15 @@ export class GameScene extends Phaser.Scene {
         }
         break;
       }
+      case 'winterShield': {
+        // 凛冬之心：每 10 秒重铸护盾（mag 是 maxHpPct 数值，换算为固定盾量）
+        this.shield = Math.max(this.shield, Math.round(mag * 48));
+        break;
+      }
+      case 'deadWinterShield': {
+        this.shield = Math.min(60, this.shield + 5);
+        break;
+      }
       case 'boltSplit': {
         const cx = event.x ?? this.player.x;
         const cy = event.y ?? this.player.y;
@@ -1061,7 +1127,29 @@ export class GameScene extends Phaser.Scene {
       this.refreshStats();
     } else {
       this.engine.removeBlessing(def.id);
-      this.engine.addBlessing(instance);
+      this.engine.addBlessing(instance, this.gameTime);
+    }
+    // 复合祝福的伴生效果（spec §3.4 凛冬之心 / §3.5 亡者凛冬 的后半句）
+    if (def.id === 'winterHeart') {
+      this.engine.removeBlessing('winterHeartShield');
+      this.engine.addBlessing(
+        {
+          def: { ...def, id: 'winterHeartShield', kind: 'triggered', trigger: 'ON_TIMER', interval: 10, statMods: undefined, actions: [{ kind: 'custom', key: 'winterShield' }] },
+          level: instance.level,
+          rarity: instance.rarity,
+        },
+        this.gameTime,
+      );
+    }
+    if (def.id === 'deadWinter') {
+      this.engine.addBlessing(
+        {
+          def: { ...def, id: 'deadWinterShield', trigger: 'ON_EXECUTE', condition: { targetHas: ['chill'] }, actions: [{ kind: 'custom', key: 'deadWinterShield' }] },
+          level: instance.level,
+          rarity: instance.rarity,
+        },
+        this.gameTime,
+      );
     }
     if (def.god !== 'duo' && def.god !== 'generic') {
       this.oracle.godTrigger(def.god, 'level_up', this.gameTime);
@@ -1114,7 +1202,13 @@ export class GameScene extends Phaser.Scene {
     this.oracle.godTrigger(god as never, 'declined', this.gameTime);
   }
 
+  overlayClosed() {
+    this.overlayPending = false;
+  }
+
   private openLevelUp(fromChest: boolean) {
+    if (this.ended || this.overlayPending) return;
+    this.overlayPending = true;
     audio.levelUp();
     const roll = this.pool.rollLevelUp();
     this.pauseGame('levelup');
@@ -1138,6 +1232,7 @@ export class GameScene extends Phaser.Scene {
       }
       case 'frenzy_start':
         this.frenzySoulMult = FRENZY_SOUL_MULT;
+        this.toast('☾ 亡灵狂潮 — 30 秒内灵魂双倍！');
         break;
       case 'frenzy_end':
         this.frenzySoulMult = 1;
@@ -1150,11 +1245,14 @@ export class GameScene extends Phaser.Scene {
         // 残敌消散 + 全场灵魂吸附 + 渐暗（spec §6）
         for (const e of this.enemies) {
           if (!e.active || e.isBoss) continue;
+          const dyingId = e.id; // 捕获 id：防止池复用后误杀新敌人
           this.tweens.add({
             targets: e,
             alpha: 0,
             duration: 1500,
-            onComplete: () => e.active && this.killEnemy(e, false, 2, true),
+            onComplete: () => {
+              if (e.active && e.id === dyingId) this.killEnemy(e, false, 2, true);
+            },
           });
         }
         for (const soul of this.souls.souls.values()) soul.attracted = true;
@@ -1165,11 +1263,20 @@ export class GameScene extends Phaser.Scene {
         this.bellRipple();
         this.boss = this.spawnEnemy('deathKnight', this.player.x, this.player.y - 420);
         if (this.boss) {
-          this.bossState = 'chase';
-          this.bossStateUntil = this.gameTime + 3;
+          this.bossState = 'entrance';
+          this.bossStateUntil = this.gameTime + 2; // 登场演出 2 秒（spec §6）
           this.bossBarVisible = true;
           audio.bossRoar();
           this.oracle.trigger('boss_start', this.gameTime);
+          const title = this.add
+            .text(640, 300, '午夜钟声 — 死亡骑士降临', {
+              fontFamily: 'serif', fontSize: '40px', color: '#c9a227', stroke: '#1a0a20', strokeThickness: 8,
+            })
+            .setOrigin(0.5)
+            .setScrollFactor(0)
+            .setDepth(1300)
+            .setAlpha(0);
+          this.tweens.add({ targets: title, alpha: 1, duration: 400, yoyo: true, hold: 1400, onComplete: () => title.destroy() });
         }
         break;
       }
@@ -1199,6 +1306,14 @@ export class GameScene extends Phaser.Scene {
     boss.setFlipX(px < boss.x);
 
     switch (this.bossState) {
+      case 'entrance': {
+        // 登场：站定蓄势，不攻击
+        if (this.gameTime >= this.bossStateUntil) {
+          this.bossState = 'chase';
+          this.bossStateUntil = this.gameTime + 2.5;
+        }
+        break;
+      }
       case 'chase': {
         if (dist > 40) {
           boss.x += ((px - boss.x) / dist) * boss.baseSpeed * boss.slowMult * dt;
@@ -1361,6 +1476,16 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 1)
       .setScrollFactor(0)
       .setDepth(1001);
+    this.add
+      .image(1225, 50, 'goldCoin')
+      .setScale(0.6)
+      .setScrollFactor(0)
+      .setDepth(1001);
+    this.add
+      .text(1210, 700, '[Esc] 暂停', { fontFamily: 'monospace', fontSize: '13px', color: '#584a6a' })
+      .setOrigin(1, 1)
+      .setScrollFactor(0)
+      .setDepth(1001);
   }
 
   private updateHud() {
@@ -1373,33 +1498,36 @@ export class GameScene extends Phaser.Scene {
     // 经验条
     g.fillStyle(0x000000, 0.6).fillRect(18, 44, 264, 10);
     g.fillStyle(0x7a5fd0, 1).fillRect(20, 46, 260 * Math.min(1, this.xp / xpForLevel(this.level)), 6);
-    // Boss 血条
+    // Boss 血条（顶部，spec §6）
     if (this.bossBarVisible && this.boss?.active) {
-      g.fillStyle(0x000000, 0.7).fillRect(240, 690, 800, 18);
-      g.fillStyle(0x8a1a4a, 1).fillRect(242, 692, 796 * Math.max(0, this.boss.hp / this.boss.maxHp), 14);
+      g.fillStyle(0x000000, 0.7).fillRect(340, 54, 600, 16);
+      g.fillStyle(0x8a1a4a, 1).fillRect(342, 56, 596 * Math.max(0, this.boss.hp / this.boss.maxHp), 12);
     }
+    // 夜晚进度条（替代 emoji 月相，避免字体缺失）
+    const progress = Math.min(1, this.gameTime / RUN_DURATION);
+    g.fillStyle(0x000000, 0.6).fillRect(540, 42, 200, 6);
+    g.fillStyle(0xc9a227, 0.9).fillRect(541, 43, 198 * progress, 4);
     const remaining = Math.max(0, RUN_DURATION - this.gameTime);
     const mm = Math.floor(remaining / 60);
     const ss = Math.floor(remaining % 60).toString().padStart(2, '0');
-    const moons = ['🌑', '🌒', '🌓', '🌔', '🌕'];
-    const moon = moons[Math.min(4, Math.floor((this.gameTime / RUN_DURATION) * 5))];
-    this.timeText.setText(`${moon} ${mm}:${ss}`);
-    this.goldText.setText(`⚜ ${this.gold}`);
+    this.timeText.setText(`${mm}:${ss}`);
+    this.goldText.setText(`${this.gold}`);
     this.killText.setText(`收割 ${this.kills}  Lv.${this.level}`);
-    // 祝福托盘（按神分组的文字版，v1 简化）
-    const byGod = new Map<string, number>();
-    for (const [id] of this.pool.owned) {
+    // 祝福托盘（按神分组，技能名+等级）
+    const byGod = new Map<string, string[]>();
+    for (const [id, level] of this.pool.owned) {
       const def = BLESSING_BY_ID.get(id);
       if (!def) continue;
-      const key = def.god;
-      byGod.set(key, (byGod.get(key) ?? 0) + 1);
+      const list = byGod.get(def.god) ?? [];
+      list.push(level > 1 ? `${def.nameZh}${level}` : def.nameZh);
+      byGod.set(def.god, list);
     }
-    const parts: string[] = [];
-    for (const [god, n] of byGod) {
-      const name = god === 'duo' ? '双神' : god === 'generic' ? '祭品' : GOD_BY_ID.get(god as never)?.nameZh ?? god;
-      parts.push(`${name}×${n}`);
+    const lines: string[] = [];
+    for (const [god, names] of byGod) {
+      const label = god === 'duo' ? '双神' : god === 'generic' ? '祭品' : GOD_BY_ID.get(god as never)?.nameZh ?? god;
+      lines.push(`${label}｜${names.join(' ')}`);
     }
-    this.trayText.setText(parts.join('  '));
+    this.trayText.setText(lines.join('\n'));
   }
 
   // ─────────────────────────── 结束 ───────────────────────────
@@ -1437,6 +1565,7 @@ export class GameScene extends Phaser.Scene {
         kills: this.kills,
         gold: this.gold,
         level: this.level,
+        cause: this.lastHitBy,
       });
     });
   }

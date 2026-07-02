@@ -151,7 +151,7 @@ export const BLESSINGS: BlessingDef[] = [
   },
   {
     id: 'winterHeart', god: 'vesta', kind: 'modifier', nameZh: '凛冬之心',
-    desc: '生命上限提升', icon: 'ic_winterHeart',
+    desc: '生命上限提升，且每 10 秒重铸一层护盾', icon: 'ic_winterHeart',
     maxLevel: 3, levelValues: [0.25, 0.35, 0.45], rarityScale: [1, 1, 1],
     statMods: { maxHpPct: 0.25 },
   },
@@ -185,7 +185,7 @@ export const BLESSINGS: BlessingDef[] = [
   },
   {
     id: 'deadWinter', god: 'duo', duoPair: ['mors', 'vesta'], kind: 'triggered', nameZh: '亡者凛冬',
-    desc: '施加凋零时同时冰缓目标', icon: 'ic_deadWinter',
+    desc: '施加凋零时同时冰缓；处决冰缓的敌人回复护盾', icon: 'ic_deadWinter',
     maxLevel: 1, levelValues: [1], rarityScale: [1, 1, 1],
     trigger: 'ON_STATUS_APPLIED', condition: { appliedStatus: 'wither' },
     actions: [{ kind: 'applyStatus', status: 'chill', stacks: 1 }],
@@ -242,6 +242,12 @@ export const BLESSINGS: BlessingDef[] = [
     desc: '拾取范围扩大', icon: 'ic_attrPickup',
     maxLevel: 5, levelValues: [0.2, 0.4, 0.6, 0.8, 1.0], rarityScale: [1, 1.5, 2.2],
     statMods: { pickupPct: 0.2 },
+  },
+  {
+    id: 'attrCrit', god: 'generic', kind: 'modifier', nameZh: '锐利祭品',
+    desc: '暴击几率提升', icon: 'ic_attrCrit',
+    maxLevel: 5, levelValues: [0.05, 0.1, 0.15, 0.2, 0.25], rarityScale: [1, 1.5, 2.2],
+    statMods: { critChance: 0.05 },
   },
 ];
 

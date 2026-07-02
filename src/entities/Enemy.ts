@@ -32,8 +32,13 @@ export class Enemy extends Phaser.GameObjects.Sprite implements StatusHost {
   private animTimer = 0;
   private frameIdx = 0;
 
+  /** 基础 tint（怨灵紫等），受击闪白后恢复到它而非 clearTint */
+  baseTint = 0xffffff;
+
   activate(def: EnemyDef, x: number, y: number, hpMult: number, atkMult: number): void {
+    this.scene.tweens.killTweensOf(this); // 池复用：清掉上一任身上的 tween（淡出/消散）
     this.id = nextEntityId++;
+    this.baseTint = 0xffffff;
     this.def = def;
     this.maxHp = Math.round(def.hp * hpMult);
     this.hp = this.maxHp;
@@ -54,6 +59,12 @@ export class Enemy extends Phaser.GameObjects.Sprite implements StatusHost {
     this.setAlpha(1).setScale(1);
     this.clearTint();
     this.setDepth(10);
+  }
+
+  /** 恢复基础外观（受击闪白结束时调用） */
+  restoreTint(): void {
+    if (this.baseTint === 0xffffff) this.clearTint();
+    else this.setTint(this.baseTint);
   }
 
   /** 简易两帧动画 + 走路顶伏 */
