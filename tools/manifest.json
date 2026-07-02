@@ -1,0 +1,24 @@
+{
+  "style": "dark fantasy pixel art game sprite, muted palette with ember accents, crisp pixel clusters, solid magenta background (#FF00FF), no outlines bleeding into background, centered subject",
+  "entries": [
+    { "id": "reaper", "cell": 64, "grid": [2, 1], "prompt": "small hooded grim reaper wanderer holding a scythe, side view facing right, walking animation: two frames side by side in a 2-column grid, frame 1 legs apart mid-stride, frame 2 legs together, tattered dark violet cloak, faint teal soul-glow eyes" },
+    { "id": "zombie", "cell": 64, "grid": [2, 1], "prompt": "rotting zombie shambling, side view facing right, two walk frames side by side in a 2-column grid, hunched posture, moss-green decayed skin, torn rags" },
+    { "id": "bat", "cell": 64, "grid": [2, 1], "prompt": "small vampire bat flying, side view facing right, two frames side by side in a 2-column grid: wings up, wings down, dark grey fur, tiny red eyes" },
+    { "id": "skeleton", "cell": 64, "grid": [2, 1], "prompt": "skeleton warrior with rusty sword, side view facing right, two walk frames side by side in a 2-column grid, cracked bone, tattered leather scraps" },
+    { "id": "mage", "cell": 64, "grid": [2, 1], "prompt": "undead lich mage in dark hood with glowing green staff, side view facing right, two floating idle frames side by side in a 2-column grid, ragged robe hem floating" },
+    { "id": "wraith", "cell": 64, "grid": [2, 1], "prompt": "vengeful soul wraith, ghostly translucent purple-black spirit with trailing wisps and hollow screaming face, side view facing right, two floating frames side by side in a 2-column grid" },
+    { "id": "eliteKnight", "cell": 96, "grid": [2, 1], "prompt": "large necro death knight in ornate black armor with glowing purple runes and a greatsword, side view facing right, two walk frames side by side in a 2-column grid, imposing" },
+    { "id": "deathKnight", "cell": 128, "grid": [2, 1], "prompt": "huge boss death knight on foot, massive spiked black armor, burning skull head, giant cursed greatsword, side view facing right, two walk frames side by side in a 2-column grid, menacing silhouette" },
+    { "id": "deathKnight_slash", "cell": 128, "grid": [2, 1], "prompt": "huge boss death knight swinging giant cursed greatsword in a wide arc, side view facing right, two attack frames side by side in a 2-column grid: wind-up over shoulder, full swing with motion arc" },
+    { "id": "chest", "cell": 64, "grid": [1, 1], "prompt": "ornate closed treasure chest with skull lock and faint purple glow, front view, single sprite" },
+    { "id": "soulOrb", "cell": 32, "grid": [1, 1], "prompt": "small glowing soul orb wisp, teal-green flame droplet shape, single sprite" },
+    { "id": "goldCoin", "cell": 32, "grid": [1, 1], "prompt": "small gold coin with skull emboss, single sprite" },
+    { "id": "grave1", "cell": 64, "grid": [1, 1], "prompt": "weathered stone gravestone with cross, slightly tilted, moss, single prop sprite" },
+    { "id": "grave2", "cell": 64, "grid": [1, 1], "prompt": "broken stone obelisk grave marker with runes, single prop sprite" },
+    { "id": "deadTree", "cell": 96, "grid": [1, 1], "prompt": "gnarled dead tree, bare twisted branches, single prop sprite" },
+    { "id": "god_mors", "cell": 256, "grid": [1, 1], "keepBg": true, "prompt": "portrait bust of Mors god of reaping: gaunt pale deity with silver scythe crown, hollow violet eyes, holding a ledger book, dark violet robes, painted dark fantasy portrait on near-black background, dramatic rim light" },
+    { "id": "god_vulkan", "cell": 256, "grid": [1, 1], "keepBg": true, "prompt": "portrait bust of Vulkan god of embers: laughing burly deity with beard of living flame, cracked obsidian skin glowing from within, painted dark fantasy portrait on near-black background, warm ember light" },
+    { "id": "god_kaelano", "cell": 256, "grid": [1, 1], "keepBg": true, "prompt": "portrait bust of Kaelano god of storms: sharp androgynous deity with electric blue hair standing on end, lightning arcing between fingers, mischievous grin, painted dark fantasy portrait on near-black background" },
+    { "id": "god_vesta", "cell": 256, "grid": [1, 1], "keepBg": true, "prompt": "portrait bust of Vesta goddess of wardings: serene matronly goddess with frost-white braided hair, translucent ice shield halo behind her, gentle worried expression, painted dark fantasy portrait on near-black background, cold moonlight" }
+  ]
+}
