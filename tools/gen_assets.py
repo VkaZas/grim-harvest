@@ -20,7 +20,7 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "tools" / "raw"
-OUT = ROOT / "assets" / "gen"
+OUT = ROOT / "public" / "assets" / "gen"
 MODEL = "gemini-3.1-flash-image"
 API = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
 

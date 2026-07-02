@@ -18,5 +18,5 @@ export const SOUL_PARAMS = {
 
 /** 经验升级曲线：升到 L 级所需经验 */
 export function xpForLevel(level: number): number {
-  return Math.floor(6 + level * 4 + level * level * 0.9);
+  return Math.floor(5 + level * 2.4 + level * level * 0.7);
 }

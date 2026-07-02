@@ -46,7 +46,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     flags: { noInstakill: true, freezeImmune: true }, sprite: 'eliteKnight', isElite: true, goldChance: 1,
   },
   deathKnight: {
-    id: 'deathKnight', nameZh: '死亡骑士', hp: 7500, atk: 34, speed: 60, xp: 0, radius: 28,
+    id: 'deathKnight', nameZh: '死亡骑士', hp: 12000, atk: 34, speed: 60, xp: 0, radius: 28,
     flags: { noExecute: true, noInstakill: true, freezeImmune: true, ccResist: true },
     sprite: 'deathKnight', isBoss: true, goldChance: 1,
   },

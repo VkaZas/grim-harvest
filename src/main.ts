@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
+import { MenuScene } from './scenes/MenuScene';
+import { GameScene } from './scenes/GameScene';
+import { LevelUpOverlay } from './scenes/LevelUpOverlay';
+import { PauseMenu } from './scenes/PauseMenu';
+import { ResultScene } from './scenes/ResultScene';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: 1280,
@@ -12,9 +17,11 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  physics: {
-    default: 'arcade',
-    arcade: { debug: false },
-  },
-  scene: [BootScene],
+  scene: [BootScene, MenuScene, GameScene, LevelUpOverlay, PauseMenu, ResultScene],
+});
+
+// 调试/自动化测试句柄
+(window as unknown as { __game: Phaser.Game }).__game = game;
+import('./data/blessings').then((m) => {
+  (window as unknown as { __blessings: unknown }).__blessings = m.BLESSING_BY_ID;
 });

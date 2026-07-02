@@ -35,9 +35,9 @@ interface WeaponState {
   nextFire: number;
 }
 
-export const BASE_WEAPON_DAMAGE = 10;
-export const REAP_INTERVAL = 1.1;
-export const REAP_RADIUS = 95;
+export const BASE_WEAPON_DAMAGE = 20;
+export const REAP_INTERVAL = 0.95;
+export const REAP_RADIUS = 105;
 
 export function selectNearest(targets: TargetRef[], x: number, y: number): TargetRef | null {
   let best: TargetRef | null = null;

@@ -218,28 +218,29 @@ export const BLESSINGS: BlessingDef[] = [
     maxLevel: 3, levelValues: [0.15, 0.2, 0.25], rarityScale: [1, 1, 1],
     condMult: { when: { perStatusCount: true }, mult: 0.15 },
   },
+  // 属性卡 levelValues 为累计值（computeStats 只读当前等级一档）
   {
     id: 'attrAtk', god: 'generic', kind: 'modifier', nameZh: '力量祭品',
     desc: '攻击力提升', icon: 'ic_attrAtk',
-    maxLevel: 5, levelValues: [0.08, 0.08, 0.08, 0.08, 0.08], rarityScale: [1, 1.5, 2.2],
+    maxLevel: 5, levelValues: [0.08, 0.16, 0.24, 0.32, 0.4], rarityScale: [1, 1.5, 2.2],
     statMods: { atkPct: 0.08 },
   },
   {
     id: 'attrSpeed', god: 'generic', kind: 'modifier', nameZh: '疾风祭品',
     desc: '移动速度提升', icon: 'ic_attrSpeed',
-    maxLevel: 5, levelValues: [0.05, 0.05, 0.05, 0.05, 0.05], rarityScale: [1, 1.5, 2.2],
+    maxLevel: 5, levelValues: [0.05, 0.1, 0.15, 0.2, 0.25], rarityScale: [1, 1.5, 2.2],
     statMods: { moveSpeedPct: 0.05 },
   },
   {
     id: 'attrCooldown', god: 'generic', kind: 'modifier', nameZh: '时光祭品',
     desc: '技能冷却缩短', icon: 'ic_attrCooldown',
-    maxLevel: 5, levelValues: [0.06, 0.06, 0.06, 0.06, 0.06], rarityScale: [1, 1.5, 2.2],
+    maxLevel: 5, levelValues: [0.06, 0.12, 0.18, 0.24, 0.3], rarityScale: [1, 1.5, 2.2],
     statMods: { cooldownPct: 0.06 },
   },
   {
     id: 'attrPickup', god: 'generic', kind: 'modifier', nameZh: '引魂祭品',
     desc: '拾取范围扩大', icon: 'ic_attrPickup',
-    maxLevel: 5, levelValues: [0.2, 0.2, 0.2, 0.2, 0.2], rarityScale: [1, 1.5, 2.2],
+    maxLevel: 5, levelValues: [0.2, 0.4, 0.6, 0.8, 1.0], rarityScale: [1, 1.5, 2.2],
     statMods: { pickupPct: 0.2 },
   },
 ];
