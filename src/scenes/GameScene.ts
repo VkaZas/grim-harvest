@@ -14,6 +14,7 @@ import { DamageNumbers } from '../systems/DamageNumbers';
 import { computeStats, type PlayerStats } from '../systems/PlayerStats';
 import { OracleSystem } from '../systems/OracleSystem';
 import { saveStore } from '../meta/save';
+import { audio } from '../systems/AudioSystem';
 import { ENEMIES, hpScale, atkScale } from '../data/enemies';
 import { xpForLevel } from '../data/souls';
 import { MAX_ENEMIES, RUN_DURATION, FRENZY_SOUL_MULT } from '../data/waves';
@@ -165,6 +166,8 @@ export class GameScene extends Phaser.Scene {
     this.setupInput();
     this.setupAutoPause();
 
+    audio.startAmbient();
+    this.events.once('shutdown', () => audio.stopAmbient());
     this.events.emit('run-start');
   }
 
@@ -219,7 +222,7 @@ export class GameScene extends Phaser.Scene {
     this.pauseReasons.add(reason);
     if (!this.scene.isPaused('Game')) {
       this.scene.pause('Game');
-      this.sound.pauseAll();
+      audio.setPaused(true);
     }
   }
 
@@ -227,7 +230,7 @@ export class GameScene extends Phaser.Scene {
     this.pauseReasons.delete(reason);
     if (this.pauseReasons.size === 0 && this.scene.isPaused('Game')) {
       this.scene.resume('Game');
-      this.sound.resumeAll();
+      audio.setPaused(false);
     }
   }
 
@@ -430,6 +433,7 @@ export class GameScene extends Phaser.Scene {
           .setAlpha(0.85)
           .setScale(this.facing, 1);
         this.tweens.add({ targets: arc, alpha: 0, angle: this.facing * 40, duration: 190, onComplete: () => arc.destroy() });
+        audio.sweep();
         for (const t of targets) this.dealDamage(t as Enemy, o.damage, 'melee', 0);
         break;
       }
@@ -633,6 +637,7 @@ export class GameScene extends Phaser.Scene {
           const gained = this.souls.collect(soul.id);
           spr.destroy();
           this.soulSprites.delete(soul.id);
+          audio.pickup();
           this.gainXp(gained);
         }
       } else {
@@ -725,6 +730,7 @@ export class GameScene extends Phaser.Scene {
     this.dmgNums.show(enemy.id, enemy.x, enemy.y, amount, DAMAGE_COLORS[damageType] ?? 0xffffff, isCrit, this.gameTime);
     enemy.setTintFill(0xffffff);
     this.time.delayedCall(60, () => enemy.active && enemy.clearTint());
+    audio.hit();
     const src = { damageType, procDepth };
     this.engine.emit({ type: 'ON_HIT', now: this.gameTime, target: enemy, source: src, x: enemy.x, y: enemy.y });
     if (isCrit) {
@@ -798,6 +804,7 @@ export class GameScene extends Phaser.Scene {
       ease: 'Cubic.easeIn',
       onComplete: () => wisp.destroy(),
     });
+    audio.execute();
     this.oracle.trigger('execute_milestone', this.gameTime);
   }
 
@@ -838,6 +845,7 @@ export class GameScene extends Phaser.Scene {
     if (amount <= 0) return;
 
     this.hp -= amount;
+    audio.hurt();
     this.cameras.main.flash(90, 120, 10, 10);
     if (saveStore.load().settings.shake) this.cameras.main.shake(80, 0.004);
     this.player.setTintFill(0xff6060);
@@ -1107,6 +1115,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openLevelUp(fromChest: boolean) {
+    audio.levelUp();
     const roll = this.pool.rollLevelUp();
     this.pauseGame('levelup');
     this.scene.launch('LevelUp', {
@@ -1159,6 +1168,7 @@ export class GameScene extends Phaser.Scene {
           this.bossState = 'chase';
           this.bossStateUntil = this.gameTime + 3;
           this.bossBarVisible = true;
+          audio.bossRoar();
           this.oracle.trigger('boss_start', this.gameTime);
         }
         break;
@@ -1167,6 +1177,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bellRipple() {
+    audio.bell();
     const ring = this.add
       .image(this.player.x, this.player.y, 'ring64')
       .setDepth(950)
@@ -1408,6 +1419,8 @@ export class GameScene extends Phaser.Scene {
   private endRun(won: boolean) {
     if (this.ended) return;
     this.ended = true;
+    audio.stinger(won);
+    audio.stopAmbient();
     const save = saveStore.load();
     save.gold += this.gold;
     save.stats.kills += this.kills;
