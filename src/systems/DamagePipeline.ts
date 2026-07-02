@@ -48,6 +48,12 @@ export class DamagePipeline {
   ): { amount: number; isCrit: boolean } {
     let amount = ctx.base * (1 + ctx.atkPct);
 
+    // 条件乘区先按"命中瞬间"的状态求值——必须在感电消耗之前，
+    // 否则读感电的乘区（等离子风暴）永远看不到触发它的那次命中
+    for (const m of this.modifiers.values()) {
+      if (m.when(target, ctx, sm)) amount *= m.mult;
+    }
+
     // 暴击判定：感电必暴 > 溢出转化 > 常规判定
     let critMult = ctx.critMult;
     let isCrit = false;
@@ -62,10 +68,6 @@ export class DamagePipeline {
       isCrit = rng.chance(ctx.critChance);
     }
     if (isCrit) amount *= critMult;
-
-    for (const m of this.modifiers.values()) {
-      if (m.when(target, ctx, sm)) amount *= m.mult;
-    }
 
     return { amount, isCrit };
   }
