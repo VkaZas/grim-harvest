@@ -111,7 +111,8 @@ export class EffectEngine {
     const def = reg.instance.def;
     const cooldown = def.cooldown ?? (def.trigger === 'ON_HURT' ? 1 : 0);
     if (cooldown > 0 && e.now - reg.lastFired < cooldown) return;
-    if (!this.condOk(def.condition, e)) return;
+    const levelHpPct = def.conditionHpPctByLevel?.[reg.instance.level - 1];
+    if (!this.condOk(def.condition, e, levelHpPct)) return;
     if (def.chance !== undefined && !this.rng.chance(def.chance)) return;
     reg.lastFired = e.now;
     this.fire(reg, e);
@@ -136,16 +137,17 @@ export class EffectEngine {
     }
   }
 
-  private condOk(c: Condition | undefined, e: GameEvent): boolean {
+  private condOk(c: Condition | undefined, e: GameEvent, levelHpPct?: number): boolean {
     if (!c) return true;
     const t = e.target;
     if (c.targetHas) {
       if (!t) return false;
       for (const s of c.targetHas) if (!this.sm.has(t, s)) return false;
     }
-    if (c.targetHpPctBelow !== undefined) {
+    const hpPct = levelHpPct ?? c.targetHpPctBelow;
+    if (hpPct !== undefined) {
       if (!t) return false;
-      const threshold = t.isElite ? c.targetHpPctBelow / 2 : c.targetHpPctBelow;
+      const threshold = t.isElite ? hpPct / 2 : hpPct;
       if (t.hp / t.maxHp >= threshold) return false;
     }
     if (c.sourceDamageType && e.source?.damageType !== c.sourceDamageType) return false;

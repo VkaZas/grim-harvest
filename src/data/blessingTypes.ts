@@ -78,6 +78,8 @@ export interface BlessingDef {
   // triggered
   trigger?: TriggerType;
   condition?: Condition;
+  /** 处决线随等级提升（如死亡低语），优先于 condition.targetHpPctBelow */
+  conditionHpPctByLevel?: number[];
   actions?: ActionDef[];
   cooldown?: number;
   chance?: number;
